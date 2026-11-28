@@ -132,7 +132,7 @@ void PrintEdit(P_TPEDIT pE){
 				pageMin++;
 				StartPage(hPrintDC);
 				hFontOld = SelectObject(hPrintDC, hFontPageNumber);
-				wsprintfW(szPage, L"Page %i", pageMin);
+				StringCchPrintfW(szPage, ARRAYSIZE(szPage), L"Page %i", pageMin);
 				oldAlign = SetTextAlign(hPrintDC, TA_CENTER | TA_BOTTOM);
 	            oldColor = SetTextColor(hPrintDC, 0);
 	            TextOutW(hPrintDC, xNP, yNP, szPage, wcslen(szPage));
