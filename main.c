@@ -2074,7 +2074,7 @@ static int WinVer(void){
 static BOOL IsVisualStyleEnabled(void){
 	HANDLE				hLib;
 	FARPROC				hProc1, hProc2;
-	BOOL				result;
+	BOOL				result = FALSE;
 
 	if(m_WinVer < 6 || !IsDLLVersionForStyle())
 		return FALSE;
