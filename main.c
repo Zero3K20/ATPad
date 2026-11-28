@@ -396,6 +396,7 @@ int PASCAL WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpszCmdLi
 	TPPOSITION				tpp;
 	RECT					rcsb;
 
+	ZeroMemory(&msg, sizeof(msg));
 	//parse command line arguments and make decision
 	args = ParseTPCommandLine(szINIPath, szDataPath, szProgPath, szLoadPath);
 	//create mutex for further checking
@@ -613,7 +614,7 @@ int PASCAL WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpszCmdLi
 	//uninitialize COM
 	CoUninitialize();
 	//exit
-    return msg.wParam;
+    return (int)msg.wParam;
 }
 
 static LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
