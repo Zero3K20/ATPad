@@ -65,54 +65,27 @@ void Fill2ColorsRectangle(HDC hdc, LPRECT lprc, COLORREF clr1, COLORREF clr2, UL
 }
 
 static int calpha(int arg){
-	__asm{
-		xor edx,edx
-		mov ecx,1000000h
-		mov eax,arg
-		div ecx
-		push eax
-		call ccolorhb
-	}
+	return ccolorhb((unsigned int)arg / 0x1000000);
 }
 
 static int cblue(int arg){
-	__asm{
-		mov eax,arg
-		shr eax,16
-		push eax
-		call ccolorhb
-	}
+	return ccolorhb((unsigned int)arg >> 16);
 }
 
 static int cgreen(int arg){
-	__asm{
-		mov eax,arg
-		shr eax,8
-		push eax
-		call ccolorhb
-	}
+	return ccolorhb((unsigned int)arg >> 8);
 }
 
 static int cred(int arg){
-	__asm{
-		push arg
-		call ccolorhb
-	}
+	return ccolorhb(arg);
 }
 
 static int ccolorhb(int arg){
-	__asm{
-		mov eax,arg
-		and eax,0xff
-		mov ecx,eax
-		and eax,7Fh
-		shl eax,8
-		and ecx,80h
-		jz _exit
-		xor eax,0x7fff
-		not eax
-		_exit:
-	}
-}
+	int color = (arg & 0x7f) << 8;
 
+	if(arg & 0x80)
+		color = ~(color ^ 0x7fff);
+
+	return color;
+}
 
