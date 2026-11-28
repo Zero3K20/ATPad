@@ -22,6 +22,7 @@
 #include <windows.h>
 #include <commctrl.h>
 #include <richedit.h>
+#include <stdlib.h>
 #include <strsafe.h>
 
 #include "stringconstants.h"
