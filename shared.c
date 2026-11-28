@@ -333,7 +333,7 @@ void DrawLineNumbersRegular(HWND hwnd, HDC hdc, TPSETTINGS settings, GCOLORTYPE 
 			}
 			if(settings.showLines){
 				//draw line number
-				wsprintfW(szNumber, L"%i", first);
+				StringCchPrintfW(szNumber, ARRAYSIZE(szNumber), L"%i", first);
 				DrawTextW(hdcTemp, szNumber, -1, &rcLine, settings.alignNumbers | DT_SINGLELINE | DT_VCENTER);
 			}
 		}
@@ -366,7 +366,7 @@ void DrawLineNumbersRegular(HWND hwnd, HDC hdc, TPSETTINGS settings, GCOLORTYPE 
 				DrawIconEx(hdcTemp, x, y, hBmIcon, w, h, 0, 0, DI_NORMAL);
 			}
 			if(settings.showLines){
-				wsprintfW(szNumber, L"%i", first);
+				StringCchPrintfW(szNumber, ARRAYSIZE(szNumber), L"%i", first);
 				DrawTextW(hdcTemp, szNumber, -1, &rcLine, settings.alignNumbers | DT_SINGLELINE | DT_VCENTER);
 			}
 		}
@@ -559,7 +559,7 @@ void DrawLineNumbersWrap(HWND hwnd, HDC hdc, TPSETTINGS settings, GCOLORTYPE ctB
 			}
 			if(settings.showLines){
 				if(!drawWrap){
-					wsprintfW(szNumber, L"%i", line);
+					StringCchPrintfW(szNumber, ARRAYSIZE(szNumber), L"%i", line);
 					DrawTextW(hdcTemp, szNumber, -1, &rcLine, settings.alignNumbers | DT_SINGLELINE | DT_VCENTER);
 				}
 				else{
@@ -592,7 +592,7 @@ void DrawLineNumbersWrap(HWND hwnd, HDC hdc, TPSETTINGS settings, GCOLORTYPE ctB
 
 		if(temp <= rc.bottom && rcLine.top >= rcMargin.top){
 			if(settings.showLines){
-				wsprintfW(szNumber, L"%i", line + 1);
+				StringCchPrintfW(szNumber, ARRAYSIZE(szNumber), L"%i", line + 1);
 				DrawTextW(hdcTemp, szNumber, -1, &rcLine, settings.alignNumbers | DT_SINGLELINE | DT_VCENTER);
 			}
 		}
