@@ -312,6 +312,7 @@ static MItem			m_MainMenus[] = {
 						{IDM_ABOUT, 9, 0, -1, -1, MT_REGULARITEM, FALSE, L"About", L""}, 
 						{IDM_EMPTY, 21, 0, -1, -1, MT_REGULARITEM, FALSE, L"(Empty)", L""}, 
 						{IDM_SEND_ATTACH, 22, 0, -1, -1, MT_REGULARITEM, FALSE, L"Send As Attachment", L""},
+						{IDM_CLOSE_TAB, -1, 0, -1, -1, MT_REGULARITEM, FALSE, L"Close Tab", L""},
 						{IDM_CLOSE_ALL, 23, 0, -1, -1, MT_REGULARITEM, FALSE, L"Close All", L""},
 						{IDM_PROG_OPEN, 32, 0, -1, -1, MT_REGULARITEM, FALSE, L"Open ATPad", L""}, 
 						{IDM_EXIT_TRAY, -1, -1, -1, -1, MT_REGULARITEM, FALSE, L"Exit", L""},
@@ -361,7 +362,8 @@ static TBBUTTON		 	m_TBBtnArray[] = {{0,0,TBSTATE_ENABLED,TBSTYLE_SEP,0,0,0,0},
 						{8,IDM_HELP,TBSTATE_ENABLED,TBSTYLE_BUTTON,0,0,0,0}
 						};
 static ACCEL			m_AccDef[] = {{FCONTROL | FVIRTKEY,'S',IDM_SAVE},
-						{FCONTROL | FVIRTKEY,'N',IDM_NEW},
+						{FCONTROL | FVIRTKEY,'T',IDM_NEW},
+						{FCONTROL | FVIRTKEY,'W',IDM_CLOSE_TAB},
 						{FCONTROL | FVIRTKEY,'O',IDM_OPEN},
 						{FCONTROL | FVIRTKEY,'P',IDM_PRINT},
 						{FALT | FVIRTKEY,VK_F4,IDM_EXIT},
@@ -1355,6 +1357,13 @@ static void Main_OnCommand(HWND hwnd, int id, HWND hwndCtl, UINT codeNotify)
 	case IDM_TILE_VERT:
 		//tile childs vertically
 		SendMessageW(g_hClient, WM_MDITILE, MDITILE_VERTICAL, 0);
+		break;
+	case IDM_CLOSE_TAB:
+		pE = GetActiveHandle();
+		if(pE && AskOnClose(pE)){
+			pE->removeLastSession = TRUE;
+			SendMessageW(g_hClient, WM_MDIDESTROY, (WPARAM)pE->hChild, 0);
+		}
 		break;
 	case IDM_CLOSE_ALL:
 		//close all childs
@@ -4230,6 +4239,7 @@ static VOID CALLBACK TimerProc(HWND hwnd, UINT uMsg, UINT idEvent, DWORD dwTime)
 		SendMessageW(m_hTbrMain, TB_SETSTATE, IDM_SAVE_AS, TBSTATE_ENABLED);
 		EnableMenuItem(g_hMenu, IDM_SAVE_ALL, MF_BYCOMMAND | MF_ENABLED);
 		SendMessageW(m_hTbrMain, TB_SETSTATE, IDM_SAVE_ALL, TBSTATE_ENABLED);
+		EnableMenuItem(g_hMenu, IDM_CLOSE_TAB, MF_BYCOMMAND | MF_ENABLED);
 		EnableMenuItem(g_hMenu, IDM_CLOSE_ALL, MF_BYCOMMAND | MF_ENABLED);
 		SendMessageW(m_hTbrMain, TB_SETSTATE, IDM_CLOSE_ALL, TBSTATE_ENABLED);
 		EnableMenuItem(g_hMenu, IDM_PRINT, MF_BYCOMMAND | MF_ENABLED);
@@ -4267,6 +4277,7 @@ static VOID CALLBACK TimerProc(HWND hwnd, UINT uMsg, UINT idEvent, DWORD dwTime)
 		SendMessageW(m_hTbrMain, TB_SETSTATE, IDM_SAVE_AS, 0);
 		EnableMenuItem(g_hMenu, IDM_SAVE_ALL, MF_BYCOMMAND | MF_GRAYED);
 		SendMessageW(m_hTbrMain, TB_SETSTATE, IDM_SAVE_ALL, 0);
+		EnableMenuItem(g_hMenu, IDM_CLOSE_TAB, MF_BYCOMMAND | MF_GRAYED);
 		EnableMenuItem(g_hMenu, IDM_CLOSE_ALL, MF_BYCOMMAND | MF_GRAYED);
 		SendMessageW(m_hTbrMain, TB_SETSTATE, IDM_CLOSE_ALL, 0);
 		EnableMenuItem(g_hMenu, IDM_PRINT, MF_BYCOMMAND | MF_GRAYED);
