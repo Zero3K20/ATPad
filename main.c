@@ -1883,6 +1883,8 @@ static BOOL SaveAllOnExit(BOOL fCloseTab){
 					if(result == IDYES){
 						//save document
 						SendMessageW(g_hMain, WM_COMMAND, MAKEWPARAM(IDM_SAVE, 0), 0);
+						if(SendMessageW(pE->hEdit, EM_GETMODIFY, 0, 0))
+							return FALSE;
 					}
 					break;
 				case IDCANCEL:
@@ -3759,7 +3761,10 @@ static BOOL AskOnClose(P_TPEDIT pE){
 		case IDYES:
 		case IDNO:
 			if(result == IDYES){
+				SendMessageW(g_hClient, WM_MDIACTIVATE, (WPARAM)pE->hChild, 0);
 				SendMessageW(g_hMain, WM_COMMAND, MAKEWPARAM(IDM_SAVE, 0), 0);
+				if(SendMessageW(pE->hEdit, EM_GETMODIFY, 0, 0))
+					return FALSE;
 			}
 			return TRUE;
 		}
