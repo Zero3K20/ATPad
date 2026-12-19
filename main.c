@@ -828,7 +828,9 @@ static LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM l
 						//close current child
 						if(AskOnClose(pE)){
 							pE->removeLastSession = TRUE;
-							SendMessageW(g_hClient, WM_MDIDESTROY, (WPARAM)(HWND)SendMessageW(g_hClient, WM_MDIGETACTIVE, 0, 0), 0);
+							SendMessageW(g_hClient, WM_MDIDESTROY, (WPARAM)pE->hChild, 0);
+							if(TabCtrl_GetItemCount(m_hTabMain) == 0)
+								AddTab(g_Strings.sUntitled, NULL);
 						}
 					}
 				}
@@ -1378,10 +1380,8 @@ static void Main_OnCommand(HWND hwnd, int id, HWND hwndCtl, UINT codeNotify)
 	case IDM_CLOSE_ALL:
 		//close all childs
 		SaveAllOnExit(TRUE);
-		//clear status bar
-		SendMessageW(m_hStatusMain, SB_SETTEXTW, 0 | SBT_POPOUT, (LPARAM)NULL);
-		SendMessageW(m_hStatusMain, SB_SETTEXTW, 1 | SBT_POPOUT, (LPARAM)NULL);
-		SendMessageW(m_hStatusMain, SB_SETTEXTW, 2 | SBT_POPOUT, (LPARAM)NULL);
+		if(TabCtrl_GetItemCount(m_hTabMain) == 0)
+			AddTab(g_Strings.sUntitled, NULL);
 		break;
 	case IDM_SEND_ATTACH:
 		//send document as attachment
@@ -1894,6 +1894,8 @@ static BOOL SaveAllOnExit(BOOL fCloseTab){
 					if(result == IDYES){
 						//save document
 						SendMessageW(g_hMain, WM_COMMAND, MAKEWPARAM(IDM_SAVE, 0), 0);
+						if(SendMessageW(pE->hEdit, EM_GETMODIFY, 0, 0))
+							return FALSE;
 					}
 					break;
 				case IDCANCEL:
@@ -3778,7 +3780,10 @@ static BOOL AskOnClose(P_TPEDIT pE){
 		case IDYES:
 		case IDNO:
 			if(result == IDYES){
+				SendMessageW(g_hClient, WM_MDIACTIVATE, (WPARAM)pE->hChild, 0);
 				SendMessageW(g_hMain, WM_COMMAND, MAKEWPARAM(IDM_SAVE, 0), 0);
+				if(SendMessageW(pE->hEdit, EM_GETMODIFY, 0, 0))
+					return FALSE;
 			}
 			return TRUE;
 		}
@@ -5408,6 +5413,8 @@ static void Child_OnClose(HWND hwnd)
 	if(AskOnClose(GetHandleByChild(hwnd))){
 		//destroy window if user don't chose 'Cancel'
 		SendMessageW(g_hClient, WM_MDIDESTROY, (WPARAM)hwnd, 0);
+		if(TabCtrl_GetItemCount(m_hTabMain) == 0)
+			AddTab(g_Strings.sUntitled, NULL);
 	}
 }
 
