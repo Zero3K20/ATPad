@@ -1197,6 +1197,8 @@ static BOOL Main_OnCreate(HWND hwnd, LPCREATESTRUCT lpCreateStruct)
 	else{
 		//load last session
 		LoadLastSession(hwnd);
+		if(TabCtrl_GetItemCount(m_hTabMain) == 0)
+			AddTab(g_Strings.sUntitled, NULL);
 	}
 	//create main timer
 	m_idTimer = SetTimer(hwnd, 1, 100, TimerProc);
