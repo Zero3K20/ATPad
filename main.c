@@ -450,17 +450,24 @@ int PASCAL WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpszCmdLi
 			//find previous instance window
 			EnumWindows(EnumWindowsProc, (LPARAM)&hwnd);
 			if(hwnd){
+				DWORD	processId;
+				HWND	hForeground;
+
+				if(GetWindowThreadProcessId(hwnd, &processId))
+					AllowSetForegroundWindow(processId);
+				if(!IsWindowVisible(hwnd)){
+					SendMessageW(hwnd, WM_SHELLNOTIFY, IDI_TRAY, WM_LBUTTONDBLCLK);
+				}
+				else if(IsIconic(hwnd)){
+					ShowWindow(hwnd, SW_RESTORE);
+				}
+				hForeground = GetLastActivePopup(hwnd);
+				SetForegroundWindow(IsWindowVisible(hForeground) ? hForeground : hwnd);
 				//something has been dragged onto program icon
 				if(args == ARG_LOAD_ON_START){
 					//open dragged document in previous instance
 					int		atom = GlobalAddAtomW(szLoadPath);
 					PostMessageW(hwnd, TBNPM_OPENFROMCLINE, 0, (LPARAM)atom);
-				}
-				else{
-					//restore window
-					if((GetWindowLongPtrW(hwnd, GWL_STYLE) & WS_MINIMIZE) == WS_MINIMIZE){
-						SendMessageW(hwnd, WM_SHELLNOTIFY, IDI_TRAY, WM_LBUTTONDBLCLK);
-					}
 				}
 			}
 			//exit
