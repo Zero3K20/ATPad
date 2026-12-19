@@ -937,8 +937,8 @@ static void SetDefaults(HWND hwnd){
 	g_TempSettings.minTotray = TRUE;
 	CheckDlgButton(m_hPrefs, IDC_CHK_SINGLE_INST, BST_CHECKED);
 	g_TempSettings.singleInstance = TRUE;
-	CheckDlgButton(m_hPrefs, IDC_CHK_TRACK, BST_UNCHECKED);
-	g_TempSettings.trackChanges = FALSE;
+	CheckDlgButton(m_hPrefs, IDC_CHK_TRACK, BST_CHECKED);
+	g_TempSettings.trackChanges = TRUE;
 	CheckDlgButton(m_hPrefs, IDC_CHK_PRESERVE_POSITION, BST_UNCHECKED);
 	CheckDlgButton(m_hPrefs, IDC_CHK_JUMP_END, BST_UNCHECKED);
 	CheckDlgButton(m_hPrefs, IDC_CHK_JUMP_END, BST_CHECKED);
