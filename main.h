@@ -71,6 +71,7 @@
 #define IDM_INS_DATE_TIME  6063
 #define IDM_INS_DATE  6064
 #define IDM_INS_TIME  6065
+#define IDM_CLOSE_TAB  6066
 
 #define IDC_CMD_LN_FONT  4007
 #define IDC_CMD_LN_BCOLOR  4008

@@ -11,7 +11,7 @@ IDR_MNU_MAIN MENUEX
 BEGIN
   POPUP "File", IDM_FILE, 0, 0
   BEGIN
-    MENUITEM "New\tCtrl+N", IDM_NEW, 0, 0
+    MENUITEM "New\tCtrl+T", IDM_NEW, 0, 0
     MENUITEM "Open\tCtrl+O", IDM_OPEN, 0, 0
     MENUITEM "Save\tCtrl+S", IDM_SAVE, 0, 0
     MENUITEM "Save As\tCtrl+Shift+A", IDM_SAVE_AS, 0, 0
@@ -19,6 +19,7 @@ BEGIN
     MENUITEM "", 0, 0|MFT_SEPARATOR, 0
     MENUITEM "Send As Attachment", IDM_SEND_ATTACH, 0, 0
     MENUITEM "", 0, 0|MFT_SEPARATOR, 0
+    MENUITEM "Close Tab\tCtrl+W", IDM_CLOSE_TAB, 0, 0
     MENUITEM "Close All", IDM_CLOSE_ALL, 0, 0
     MENUITEM "", 0, 0|MFT_SEPARATOR, 0
     MENUITEM "Page Setup", IDM_PAGE_SETUP, 0, 0
