@@ -146,7 +146,7 @@ static BOOL IsRecentInList(wchar_t * lpPath);
 static void GetRecentPath(int id, wchar_t * lpPath, size_t cchPath);
 static int ShiftRecentFilesUp(void);
 static P_TPEDIT LoadDocument(HWND hMain, wchar_t * lpNameFull, wchar_t * lpNameShort, P_TPEDIT pE, BOOL fAddTab);
-static void CheckForOuterChanges(void);
+static void CheckForOuterChanges(P_TPEDIT pE);
 static void GetProgramSettings(void);
 static BOOL LoadInSameTab(wchar_t * lpNameFull, wchar_t * lpNameShort);
 static BOOL IsVisualStyleEnabled(void);
@@ -247,7 +247,7 @@ static HWND				m_hTbrMain, m_hTabMain, m_hStatusMain, m_hTTToolbar, m_hTTTab, m_
 static HWND				m_hSelCombo;
 static HIMAGELIST		m_ImlNormal, m_ImlGray;
 static int				m_idTimer = 0, m_CurrType;
-static BOOL				m_CheckOuter = FALSE, m_InTray = FALSE, m_RemovableDrive, m_LanguageSet = TRUE;
+static BOOL				m_CheckOuter = TRUE, m_InTray = FALSE, m_RemovableDrive, m_LanguageSet = TRUE;
 static HMENU			m_hPopup = NULL;
 static NOTIFYICONDATAW	m_nData;
 static HICON			m_hSmallIcon;
@@ -834,9 +834,9 @@ static LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM l
 			pE = GetHandleByTabIndex(tabIndex);
 			SendMessageW(g_hClient, WM_MDIACTIVATE, (WPARAM)pE->hChild, 0);
 			
-			if(g_Settings.trackChanges){
+			if(g_Settings.trackChanges && m_CheckOuter){
 				//check for possible outer changes
-				CheckForOuterChanges();
+				CheckForOuterChanges(pE);
 			}
 			return TRUE;
 		}
@@ -983,14 +983,17 @@ static void Main_OnDropFiles(HWND hwnd, HDROP hdrop)
 static void Main_OnActivate(HWND hwnd, UINT state, HWND hwndActDeact, BOOL fMinimized)
 {
 	HWND		hEdit;
+	int			count;
 
 	if(state != WA_INACTIVE){
 		hEdit = GetActiveEdit();
 		if(hEdit){
 			SetFocus(hEdit);
-			if(g_Settings.trackChanges && m_CheckOuter && state != WA_INACTIVE){
+			if(g_Settings.trackChanges && m_CheckOuter){
 				//check for outer changes
-				CheckForOuterChanges();
+				count = TabCtrl_GetItemCount(m_hTabMain);
+				for(int i = 0; i < count; i++)
+					CheckForOuterChanges(GetHandleByTabIndex(i));
 			}
 		}
 	}
@@ -1583,11 +1586,9 @@ static void Main_OnCommand(HWND hwnd, int id, HWND hwndCtl, UINT codeNotify)
 				pE->type = m_CurrType;
 				SAFE_WCSCPY(pE->szLongName, szNameFull);
 				SAFE_WCSCPY(pE->szShortName, szNameShort);
-				ZeroMemory(&fd, sizeof(fd));
 				hFile = FindFirstFileW(szNameFull, &fd);
 				if(hFile != INVALID_HANDLE_VALUE){
-					//store last file write time
-					memcpy(&pE->ft, &fd.ftLastWriteTime, sizeof(FILETIME));
+					pE->ft = fd.ftLastWriteTime;
 					FindClose(hFile);
 				}
 				//set new small icon if type of file has been changed
@@ -1626,12 +1627,6 @@ static void Main_OnCommand(HWND hwnd, int id, HWND hwndCtl, UINT codeNotify)
 					SendMessageW(pE->hEdit, EM_SETMODIFY, FALSE, 0);
 					pE->changed = FALSE;
 					pE->status = ST_FILE;
-					ZeroMemory(&fd, sizeof(fd));
-					hFile = FindFirstFileW(pE->szLongName, &fd);
-					if(hFile != INVALID_HANDLE_VALUE){
-						memcpy(&pE->ft, &fd.ftLastWriteTime, sizeof(FILETIME));
-						FindClose(hFile);
-					}
 					//set small associated icon
 					SetSmallIcon(pE, pE->szLongName);
 					//change tab
@@ -1953,6 +1948,7 @@ static BOOL SaveFile(wchar_t * lpLongName, P_TPEDIT pE){
 	EDITSTREAM	eStream;
 	int			flags = SF_TEXT;
 	DWORD		written;
+	WIN32_FIND_DATAW	fd;
 
 	hFile = CreateFileW(lpLongName, GENERIC_WRITE, FILE_SHARE_WRITE, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
 	if(hFile != INVALID_HANDLE_VALUE){
@@ -1973,6 +1969,13 @@ static BOOL SaveFile(wchar_t * lpLongName, P_TPEDIT pE){
 		}
 		SendMessage(pE->hEdit, EM_STREAMOUT, (WPARAM)flags, (LPARAM)&eStream);
 		CloseHandle(hFile);
+		if(pE->status == ST_FILE && _wcsicmp(lpLongName, pE->szLongName) == 0){
+			hFile = FindFirstFileW(lpLongName, &fd);
+			if(hFile != INVALID_HANDLE_VALUE){
+				pE->ft = fd.ftLastWriteTime;
+				FindClose(hFile);
+			}
+		}
 	}
 	else
 		return FALSE;
@@ -3346,7 +3349,7 @@ static void GetProgramSettings(void){
 			g_Settings.singleInstance = TRUE;
 			g_Settings.minTotray = TRUE;
 			g_Settings.openNew = TRUE;
-			g_Settings.trackChanges = FALSE;
+			g_Settings.trackChanges = TRUE;
 			g_Settings.preservePosition = POS_END;
 			g_Settings.showWS = FALSE;
 			g_Settings.showCRLF = FALSE;
@@ -4946,6 +4949,7 @@ static void GetFileNameFromPath(wchar_t * lpPath, wchar_t * lpName, size_t cchNa
 
 static P_TPEDIT LoadDocument(HWND hMain, wchar_t * lpNameFull, wchar_t * lpNameShort, P_TPEDIT pE, BOOL fAddTab){
 	P_TPEDIT		tpe = NULL;
+	BOOL			prevCheck = m_CheckOuter;
 
 	m_CheckOuter = FALSE;
 	SetCursor(LoadCursor(NULL, IDC_WAIT));
@@ -4979,7 +4983,7 @@ static P_TPEDIT LoadDocument(HWND hMain, wchar_t * lpNameFull, wchar_t * lpNameS
 	RedrawWindow(m_hTabMain, NULL, NULL, RDW_INVALIDATE);
 	// LockWindowUpdate(NULL);
 	SetCursor(LoadCursor(NULL, IDC_ARROW));
-	m_CheckOuter = TRUE;
+	m_CheckOuter = prevCheck;
 	if(fAddTab)
 		return tpe;
 	else
@@ -5002,17 +5006,15 @@ static wchar_t * GetATFileType(P_TPEDIT pE){
 	}
 }
 
-static void CheckForOuterChanges(void){
+static void CheckForOuterChanges(P_TPEDIT pE){
 	//check for changes may be done out of program
-	P_TPEDIT			pE;
 	HANDLE				hFile;
 	WIN32_FIND_DATAW	fd;
 	BOOL				prevCheck, isBookmark = FALSE;
 	CHARRANGE			chrg;
 	P_TPBMRK			pTemp = NULL;
 
-	pE = GetActiveHandle();
-	if(pE->status == ST_FILE){
+	if(pE && pE->status == ST_FILE){
 		ZeroMemory(&fd, sizeof(fd));
 		//get file last write time
 		hFile = FindFirstFileW(pE->szLongName, &fd);
@@ -5060,6 +5062,9 @@ static void CheckForOuterChanges(void){
 						RecheckBookmarks(pE);
 						InvalidateRect(pE->hEdit, NULL, FALSE);
 					}
+				}
+				else{
+					pE->ft = fd.ftLastWriteTime;
 				}
 				//restore outer checking flag
 				m_CheckOuter = prevCheck;
