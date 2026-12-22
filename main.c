@@ -123,6 +123,7 @@ static BOOL OSFileDialog(wchar_t * lpCaption, wchar_t * lpNameFull, size_t cchNa
 static void GetShortName(int index, wchar_t * lpName, size_t cchName, BOOL fWithStar);
 static void GetLongName(int index, wchar_t * lpName, size_t cchName);
 static void CloseTab(P_TPEDIT pE);
+static void DestroyTab(HWND hwnd, BOOL replaceLast);
 static DWORD CALLBACK ReadStreamCallback(DWORD dwCookie, LPBYTE pbBuff, LONG cb, LONG FAR *pcb);
 static DWORD CALLBACK WriteStreamCallback(DWORD dwCookie, LPBYTE pbBuff, LONG cb, LONG FAR *pcb);
 static BOOL LoadFile(wchar_t * lpPath, P_TPEDIT pE);
@@ -131,7 +132,7 @@ static UINT_PTR CALLBACK OFNHookProc(HWND hdlg, UINT uiMsg, WPARAM wParam, LPARA
 static BOOL SaveFile(wchar_t * lpLongName, P_TPEDIT pE);
 static void GetFileNameFromPath(wchar_t * lpPath, wchar_t * lpName, size_t cchName);
 static void SaveAll(void);
-static BOOL SaveAllOnExit(BOOL fCloseTab);
+static BOOL SaveAllOnExit(BOOL fCloseTab, BOOL replaceLast);
 static void PrintCurrentPosition(int x, int y);
 static void ResizeStatic(P_TPEDIT pE, int cy);
 static void BuildLanguageMenu(void);
@@ -828,9 +829,7 @@ static LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM l
 						//close current child
 						if(AskOnClose(pE)){
 							pE->removeLastSession = TRUE;
-							SendMessageW(g_hClient, WM_MDIDESTROY, (WPARAM)pE->hChild, 0);
-							if(TabCtrl_GetItemCount(m_hTabMain) == 0)
-								AddTab(g_Strings.sUntitled, NULL);
+							DestroyTab(pE->hChild, TRUE);
 						}
 					}
 				}
@@ -1044,7 +1043,7 @@ static void Main_OnClose(HWND hwnd)
 		if(g_Settings.lastSession)
 			RecreateLastSession();
 		//if save-on-close parameter is TRUE - save all documents
-		if(SaveAllOnExit(TRUE)){
+		if(SaveAllOnExit(TRUE, FALSE)){
 			//close program if user has not hit "Cancel"
 			WriteLastPosition(hwnd);
 			DestroyWindow(hwnd);
@@ -1374,12 +1373,12 @@ static void Main_OnCommand(HWND hwnd, int id, HWND hwndCtl, UINT codeNotify)
 		pE = GetActiveHandle();
 		if(pE && AskOnClose(pE)){
 			pE->removeLastSession = TRUE;
-			SendMessageW(g_hClient, WM_MDIDESTROY, (WPARAM)pE->hChild, 0);
+			DestroyTab(pE->hChild, TRUE);
 		}
 		break;
 	case IDM_CLOSE_ALL:
 		//close all childs
-		SaveAllOnExit(TRUE);
+		SaveAllOnExit(TRUE, TRUE);
 		if(TabCtrl_GetItemCount(m_hTabMain) == 0)
 			AddTab(g_Strings.sUntitled, NULL);
 		break;
@@ -1859,7 +1858,7 @@ static void Main_OnDestroy(HWND hwnd)
     PostQuitMessage(0);
 }
 
-static BOOL SaveAllOnExit(BOOL fCloseTab){
+static BOOL SaveAllOnExit(BOOL fCloseTab, BOOL replaceLast){
 	int			count = TabCtrl_GetItemCount(m_hTabMain);
 	TCITEMW		ti;
 	P_TPEDIT	pE;
@@ -1905,11 +1904,32 @@ static BOOL SaveAllOnExit(BOOL fCloseTab){
 			}
 			if(fCloseTab){
 				//destroy child window
-				SendMessageW(g_hClient, WM_MDIDESTROY, (WPARAM)pE->hChild, 0);
+				DestroyTab(pE->hChild, replaceLast);
 			}
 		}
 	}
 	return TRUE;
+}
+
+static void DestroyTab(HWND hwnd, BOOL replaceLast){
+	BOOL last = replaceLast && TabCtrl_GetItemCount(m_hTabMain) == 1;
+
+	if(last){
+		SendMessageW(g_hClient, WM_SETREDRAW, FALSE, 0);
+		SendMessageW(m_hTabMain, WM_SETREDRAW, FALSE, 0);
+		SendMessageW(m_hStatusMain, WM_SETREDRAW, FALSE, 0);
+	}
+	SendMessageW(g_hClient, WM_MDIDESTROY, (WPARAM)hwnd, 0);
+	if(last){
+		if(TabCtrl_GetItemCount(m_hTabMain) == 0)
+			AddTab(g_Strings.sUntitled, NULL);
+		SendMessageW(g_hClient, WM_SETREDRAW, TRUE, 0);
+		SendMessageW(m_hTabMain, WM_SETREDRAW, TRUE, 0);
+		SendMessageW(m_hStatusMain, WM_SETREDRAW, TRUE, 0);
+		RedrawWindow(g_hClient, NULL, NULL, RDW_INVALIDATE | RDW_ERASE | RDW_FRAME | RDW_ALLCHILDREN);
+		RedrawWindow(m_hTabMain, NULL, NULL, RDW_INVALIDATE | RDW_ERASE | RDW_FRAME | RDW_ALLCHILDREN);
+		RedrawWindow(m_hStatusMain, NULL, NULL, RDW_INVALIDATE | RDW_ERASE | RDW_FRAME | RDW_ALLCHILDREN);
+	}
 }
 
 static void CloseTab(P_TPEDIT pE){
@@ -5412,9 +5432,7 @@ static void Child_OnClose(HWND hwnd)
 {
 	if(AskOnClose(GetHandleByChild(hwnd))){
 		//destroy window if user don't chose 'Cancel'
-		SendMessageW(g_hClient, WM_MDIDESTROY, (WPARAM)hwnd, 0);
-		if(TabCtrl_GetItemCount(m_hTabMain) == 0)
-			AddTab(g_Strings.sUntitled, NULL);
+		DestroyTab(hwnd, TRUE);
 	}
 }
 
