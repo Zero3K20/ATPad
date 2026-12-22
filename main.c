@@ -141,10 +141,9 @@ static void GetNewLanguageFile(int id);
 static void ResetUntitledString(void);
 static void StoreBookmarks(wchar_t * lpSection, P_TPEDIT pE);
 static void LoadRecentFiles(void);
-static void AddToRecentFiles(P_TPEDIT pE, BOOL fAddToMenu);
-static BOOL IsRecentInList(wchar_t * lpPath);
+static void AddToRecentFiles(P_TPEDIT pE);
 static void GetRecentPath(int id, wchar_t * lpPath, size_t cchPath);
-static int ShiftRecentFilesUp(void);
+static int ShiftRecentFilesUp(int start);
 static P_TPEDIT LoadDocument(HWND hMain, wchar_t * lpNameFull, wchar_t * lpNameShort, P_TPEDIT pE, BOOL fAddTab);
 static void CheckForOuterChanges(P_TPEDIT pE);
 static void GetProgramSettings(void);
@@ -203,7 +202,6 @@ static void ClearRecents(void);
 static BOOL InOtherIndices(int number);
 static BOOL InOtherLastIndices(int number);
 static void LoadOthersLastSession(void);
-static int __cdecl Compare(const void * i1, const void * i2);
 static int __cdecl AccCompare(const void * i1, const void * i2);
 static wchar_t * GetATFileType(P_TPEDIT pE);
 static void ConvertCase(HWND hEdit, BOOL fToUpper);
@@ -1602,6 +1600,7 @@ static void Main_OnCommand(HWND hwnd, int id, HWND hwndCtl, UINT codeNotify)
 				pE->type = m_CurrType;
 				SAFE_WCSCPY(pE->szLongName, szNameFull);
 				SAFE_WCSCPY(pE->szShortName, szNameShort);
+				AddToRecentFiles(pE);
 				hFile = FindFirstFileW(szNameFull, &fd);
 				if(hFile != INVALID_HANDLE_VALUE){
 					pE->ft = fd.ftLastWriteTime;
@@ -1921,8 +1920,8 @@ static void CloseTab(P_TPEDIT pE){
 
 	//close tab
 	if(pE->status == ST_FILE){
-		//add file to recent list
-		AddToRecentFiles(pE, TRUE);
+		if(pE->bookmarks)
+			StoreBookmarks(S_RECENT_BOOKMARKS, pE);
 		if(pE->removeLastSession){
 			//add to last session
 			RemoveFromLastSession(pE->szLongName);
@@ -2493,17 +2492,20 @@ static void LoadRecentFiles(void){
 	if(*pw){
 		while(*pw || *(pw - 1)){
 			if(*pw && *pw != 31888){
-				GetPrivateProfileStringW(S_RECENT_FILES, pw, NULL, szFile, MAX_PATH, g_Paths.sINI);
-				pName = szFile;
-				for(i = 0; *pName != CHAR_DELIMETER; i++){
-					szMAC[i] = *pName++;
+				GetPrivateProfileStringW(S_RECENT_FILES, pw, NULL, szFile, ARRAYSIZE(szFile), g_Paths.sINI);
+				pName = wcschr(szFile, CHAR_DELIMETER);
+				if(pName && pName - szFile < ARRAYSIZE(szMAC)){
+					wmemcpy(szMAC, szFile, pName - szFile);
+					szMAC[pName - szFile] = '\0';
 				}
-				szMAC[i] = '\0';
-				if(wcscmp(szMAC, m_MACAddress) == 0){
+				else{
+					pName = NULL;
+				}
+				if(pName && wcscmp(szMAC, m_MACAddress) == 0){
 					m_RecentFiles++;
 					m_RecentIndices[m_RecentFiles - 1] = _wtoi(pw);
 				}
-				else if(m_RemovableDrive && wcscmp(szMAC, REMOVABLE_MAC) == 0){
+				else if(pName && m_RemovableDrive && wcscmp(szMAC, REMOVABLE_MAC) == 0){
 					m_RecentFiles++;
 					m_RecentIndices[m_RecentFiles - 1] = _wtoi(pw);
 				}
@@ -2530,12 +2532,15 @@ static void LoadRecentFiles(void){
 	if(*pw){
 		while(*pw || *(pw - 1)){
 			if(*pw && *pw != 31888){
-				GetPrivateProfileStringW(S_RECENT_FILES, pw, NULL, szFile, MAX_PATH, g_Paths.sINI);
-				pName = szFile;
-				for(i = 0; *pName != CHAR_DELIMETER; i++){
-					szMAC[i] = *pName++;
+				GetPrivateProfileStringW(S_RECENT_FILES, pw, NULL, szFile, ARRAYSIZE(szFile), g_Paths.sINI);
+				pName = wcschr(szFile, CHAR_DELIMETER);
+				if(!pName || pName - szFile >= ARRAYSIZE(szMAC)){
+					while(*pw++)
+						;
+					continue;
 				}
-				szMAC[i] = '\0';
+				wmemcpy(szMAC, szFile, pName - szFile);
+				szMAC[pName - szFile] = '\0';
 				pName++;
 				if(wcscmp(szMAC, m_MACAddress) == 0 || (m_RemovableDrive && wcscmp(szMAC, REMOVABLE_MAC) == 0)){
 					if(m_RemovableDrive){
@@ -2545,7 +2550,7 @@ static void LoadRecentFiles(void){
 							SAFE_WCSCPY(szPath, REMOVABLE_MAC);
 							SAFE_WCSCAT(szPath, DELIMETER);
 							SAFE_WCSCAT(szPath, pName);
-							WritePrivateProfileStringW(S_RECENT_FILES, pw, pName, g_Paths.sINI);
+							WritePrivateProfileStringW(S_RECENT_FILES, pw, szPath, g_Paths.sINI);
 						}
 					}
 					if(GetFileAttributesW(pName) == 0xffffffff){
@@ -2603,11 +2608,15 @@ static void ClearRecents(void){
 	if(*pw){
 		while(*pw || *(pw - 1)){
 			if(*pw && *pw != 31888){
-				GetPrivateProfileStringW(S_RECENT_FILES, pw, NULL, szFile, MAX_PATH, g_Paths.sINI);
-				pName = szFile;
-				for(i = 0; *pName != CHAR_DELIMETER; i++){
-					szMAC[i] = *pName++;
+				GetPrivateProfileStringW(S_RECENT_FILES, pw, NULL, szFile, ARRAYSIZE(szFile), g_Paths.sINI);
+				pName = wcschr(szFile, CHAR_DELIMETER);
+				if(!pName || pName - szFile >= ARRAYSIZE(szMAC)){
+					while(*pw++)
+						;
+					continue;
 				}
+				i = (int)(pName - szFile);
+				wmemcpy(szMAC, szFile, i);
 				pName++;
 				szMAC[i] = '\0';
 				if(wcscmp(szMAC, m_MACAddress) == 0 || (m_RemovableDrive && wcscmp(szMAC, REMOVABLE_MAC) == 0)){
@@ -2704,77 +2713,48 @@ static void AddBookmarksToRecentLast(wchar_t * lpSection, wchar_t * lpKeyFixed, 
 	}
 }
 
-static void AddToRecentFiles(P_TPEDIT pE, BOOL fAddToMenu){
-	wchar_t			szKey[12], szDel[12], szPath[MAX_PATH * 2];
-	BOOL			fDelete = FALSE;
-	int				number = 0, curr;
-	
-	if(!IsRecentInList(pE->szLongName)){
-		if(m_RecentFiles < RECENT_FILES_MAX){
-			for(int i = 0; i < RECENT_FILES_MAX; i++){
-				if(m_RecentIndices[i] != 0)
-					number = m_RecentIndices[i];
-				else{
-					curr = i;
-					break;
-				}
-			}
+static void AddToRecentFiles(P_TPEDIT pE){
+	wchar_t			szKey[12], szPath[MAX_PATH * 2], szExisting[MAX_PATH * 2];
+	int				number = 0, i;
+
+	ConstructINIKey(szPath, ARRAYSIZE(szPath), pE->szLongName);
+	for(i = 0; i < m_RecentFiles; i++){
+		_itow_s(m_RecentIndices[i], szKey, ARRAYSIZE(szKey), 10);
+		GetPrivateProfileStringW(S_RECENT_FILES, szKey, NULL, szExisting, ARRAYSIZE(szExisting), g_Paths.sINI);
+		if(_wcsicmp(szExisting, szPath) == 0)
+			break;
+	}
+	if(i < m_RecentFiles){
+		number = ShiftRecentFilesUp(i);
+	}
+	else if(m_RecentFiles < RECENT_FILES_MAX){
+		if(m_RecentFiles > 0)
+			number = m_RecentIndices[m_RecentFiles - 1];
+		number++;
+		while(InOtherIndices(number))
 			number++;
-			qsort(m_OtherIndices, m_OtherRecentFiles, sizeof(int), Compare);
-			while(InOtherIndices(number))
-				number++;
-			m_RecentFiles++;
-			m_RecentIndices[curr] = number;
-		}
-		else{
-			fDelete = TRUE;
-		}
-		if(fDelete){
-			//get recent path #1
-			_itow_s(m_RecentIndices[0], szDel, ARRAYSIZE(szDel), 10);
-			GetPrivateProfileStringW(S_RECENT_FILES, szDel, NULL, szPath, MAX_PATH, g_Paths.sINI);
-			//shift recent paths up
-			number = ShiftRecentFilesUp();
-			//delete the first recent bookmarks
-			if(wcslen(szPath) > 0)
-				WritePrivateProfileStringW(S_RECENT_BOOKMARKS, szPath, NULL, g_Paths.sINI);
-		}
-		_itow_s(number, szKey, ARRAYSIZE(szKey), 10);
-		ConstructINIKey(szPath, ARRAYSIZE(szPath), pE->szLongName);
-		// if(!m_RemovableDrive){
-			// SAFE_WCSCPY(szPath, m_MACAddress);
-			// SAFE_WCSCAT(szPath, DELIMETER);
-			// SAFE_WCSCAT(szPath, pE->szLongName);
-		// }
-		// else{
-			// if(m_DriveLetter[0] == pE->szLongName[0]){
-				// SAFE_WCSCPY(szPath, REMOVABLE_MAC);
-				// SAFE_WCSCAT(szPath, DELIMETER);
-				// SAFE_WCSCAT(szPath, pE->szLongName);
-			// }
-			// else{
-				// SAFE_WCSCPY(szPath, m_MACAddress);
-				// SAFE_WCSCAT(szPath, DELIMETER);
-				// SAFE_WCSCAT(szPath, pE->szLongName);
-			// }
-		// }
-		WritePrivateProfileStringW(S_RECENT_FILES, szKey, szPath, g_Paths.sINI);
-		if(fAddToMenu)
-			LoadRecentFiles();
+		m_RecentIndices[m_RecentFiles++] = number;
 	}
-	if(pE->bookmarks){
-		StoreBookmarks(S_RECENT_BOOKMARKS, pE);
+	else{
+		_itow_s(m_RecentIndices[0], szKey, ARRAYSIZE(szKey), 10);
+		GetPrivateProfileStringW(S_RECENT_FILES, szKey, NULL, szExisting, ARRAYSIZE(szExisting), g_Paths.sINI);
+		number = ShiftRecentFilesUp(0);
+		if(wcslen(szExisting) > 0)
+			WritePrivateProfileStringW(S_RECENT_BOOKMARKS, szExisting, NULL, g_Paths.sINI);
 	}
+	_itow_s(number, szKey, ARRAYSIZE(szKey), 10);
+	WritePrivateProfileStringW(S_RECENT_FILES, szKey, szPath, g_Paths.sINI);
+	LoadRecentFiles();
 }
 
-static int ShiftRecentFilesUp(void){
-	wchar_t			szKey1[12], szKey2[12], szTemp[MAX_PATH];
+static int ShiftRecentFilesUp(int start){
+	wchar_t			szKey1[12], szKey2[12], szTemp[MAX_PATH * 2];
 	register int	i;
 
-	for(i = 0; i < RECENT_FILES_MAX - 1; i++){
+	for(i = start; i < m_RecentFiles - 1; i++){
 		_itow_s(m_RecentIndices[i], szKey1, ARRAYSIZE(szKey1), 10);
 		_itow_s(m_RecentIndices[i + 1], szKey2, ARRAYSIZE(szKey2), 10);
-		GetPrivateProfileStringW(S_RECENT_FILES, szKey2, NULL, szTemp, MAX_PATH, g_Paths.sINI);
+		GetPrivateProfileStringW(S_RECENT_FILES, szKey2, NULL, szTemp, ARRAYSIZE(szTemp), g_Paths.sINI);
 		WritePrivateProfileStringW(S_RECENT_FILES, szKey1, szTemp, g_Paths.sINI);
 	}
 	return m_RecentIndices[i];
@@ -2782,73 +2762,17 @@ static int ShiftRecentFilesUp(void){
 
 static void GetRecentPath(int id, wchar_t * lpPath, size_t cchPath){
 	HMENU			h1, h2;
-	wchar_t			szTemp[MAX_PATH], *pw;
+	wchar_t			szTemp[MAX_PATH * 2], *pw;
 
 	h1 = GetSubMenu(g_hMenu, GetMenuPosition(g_hMenu, IDM_FILE));
 	h2 = GetSubMenu(h1, GetMenuPosition(h1, IDM_RECENT));
-	GetMenuStringW(h2, id, szTemp, MAX_PATH, MF_BYCOMMAND);
+	GetMenuStringW(h2, id, szTemp, ARRAYSIZE(szTemp), MF_BYCOMMAND);
 	pw = szTemp;
 	while(*pw++ != ' ')
 		;
 	while(*pw == ' ')
 		pw++;
 	StringCchCopyW(lpPath, cchPath, pw);
-}
-
-static BOOL IsRecentInList(wchar_t * lpPath){
-	wchar_t			*szEntries, *pw, szPattern[MAX_PATH * 2];
-	int				entriesCount;
-	int				entriesSize;
-	DWORD			result;
-
-	entriesCount = m_RecentFiles + m_OtherRecentFiles;
-	if(entriesCount <= 0)
-		return FALSE;
-	if(entriesCount > INT_MAX / (MAX_PATH * 2))
-		return FALSE;
-	entriesSize = entriesCount * MAX_PATH * 2;
-	szEntries = malloc(sizeof(wchar_t) * entriesSize);
-	if(!szEntries)
-		return FALSE;
-	result = GetPrivateProfileSectionW(S_RECENT_FILES, szEntries, entriesSize, g_Paths.sINI);
-	if(result == 0)
-	{
-		free(szEntries);
-		return FALSE;
-	}
-	if(!m_RemovableDrive){
-		SAFE_WCSCPY(szPattern, m_MACAddress);
-		SAFE_WCSCAT(szPattern, DELIMETER);
-		SAFE_WCSCAT(szPattern, lpPath);
-	}
-	else{
-		if(m_DriveLetter[0] == lpPath[0]){
-			SAFE_WCSCPY(szPattern, REMOVABLE_MAC);
-			SAFE_WCSCAT(szPattern, DELIMETER);
-			SAFE_WCSCAT(szPattern, lpPath);
-		}
-		else{
-			SAFE_WCSCPY(szPattern, m_MACAddress);
-			SAFE_WCSCAT(szPattern, DELIMETER);
-			SAFE_WCSCAT(szPattern, lpPath);
-		}
-	}
-	pw = szEntries;
-	while(*pw || *(pw - 1)){
-		if(*pw && *pw != 31888){
-			while(*pw++ != '=')
-				;
-			if(wcscmp(pw, szPattern) == 0){
-				free(szEntries);
-				return TRUE;
-			}
-		}
-		while(*pw++)
-			;
-	}
-
-	free(szEntries);
-	return FALSE;
 }
 
 static void PrepareMenu(HWND hwnd){
@@ -4972,7 +4896,7 @@ static void GetFileNameFromPath(wchar_t * lpPath, wchar_t * lpName, size_t cchNa
 
 static P_TPEDIT LoadDocument(HWND hMain, wchar_t * lpNameFull, wchar_t * lpNameShort, P_TPEDIT pE, BOOL fAddTab){
 	P_TPEDIT		tpe = NULL;
-	BOOL			prevCheck = m_CheckOuter;
+	BOOL			prevCheck = m_CheckOuter, loaded;
 
 	m_CheckOuter = FALSE;
 	SetCursor(LoadCursor(NULL, IDC_WAIT));
@@ -4980,7 +4904,7 @@ static P_TPEDIT LoadDocument(HWND hMain, wchar_t * lpNameFull, wchar_t * lpNameS
 	if(fAddTab){
 		tpe = AddTab(lpNameShort, lpNameFull);
 		SendMessageW(tpe->hEdit, WM_SETREDRAW, FALSE, 0);
-		LoadFile(lpNameFull, tpe);
+		loaded = LoadFile(lpNameFull, tpe);
 		SendMessageW(tpe->hEdit, WM_SETREDRAW, TRUE, 0);
 		InvalidateRect(tpe->hEdit, NULL, FALSE);
 		if(GetActiveEdit() == tpe->hEdit){
@@ -4992,7 +4916,7 @@ static P_TPEDIT LoadDocument(HWND hMain, wchar_t * lpNameFull, wchar_t * lpNameS
 		//clear possible search results
 		SendMessageW(g_hSplit, TBNPM_REMOVE_RESULTS, (WPARAM)pE->hEdit, 0);
 		SendMessageW(pE->hEdit, WM_SETREDRAW, FALSE, 0);
-		LoadFile(lpNameFull, pE);
+		loaded = LoadFile(lpNameFull, pE);
 		SendMessageW(pE->hEdit, WM_SETREDRAW, TRUE, 0);
 		InvalidateRect(pE->hEdit, NULL, FALSE);
 		SAFE_WCSCPY(pE->szLongName, lpNameFull);
@@ -5003,6 +4927,8 @@ static P_TPEDIT LoadDocument(HWND hMain, wchar_t * lpNameFull, wchar_t * lpNameS
 			SendMessageW(m_hStatusMain, SB_SETTEXTW, 1 | SBT_POPOUT, (LPARAM)GetATFileType(pE));
 		}
 	}
+	if(loaded)
+		AddToRecentFiles(fAddTab ? tpe : pE);
 	RedrawWindow(m_hTabMain, NULL, NULL, RDW_INVALIDATE);
 	// LockWindowUpdate(NULL);
 	SetCursor(LoadCursor(NULL, IDC_ARROW));
@@ -5105,6 +5031,8 @@ static BOOL LoadInSameTab(wchar_t * lpNameFull, wchar_t * lpNameShort){
 	result = AskOnClose(GetActiveHandle());
 	if(result){
 		pE = GetActiveHandle();
+		if(pE->status == ST_FILE && pE->bookmarks)
+			StoreBookmarks(S_RECENT_BOOKMARKS, pE);
 		//clean bookmarks
 		CleanBookmarks(pE);
 		//load document
@@ -6211,11 +6139,6 @@ static void SetShowDateTime(HWND hwnd){
 		SAFE_WCSCAT(szBuffer, szTime);
 	}
 	SetDlgItemTextW(hwnd, IDC_ST_DATE_PVW, szBuffer);
-}
-
-static int __cdecl Compare(const void * i1, const void * i2){
-	//compare function for qsort
-	return(*(int *)i1 - *(int *)i2);
 }
 
 static int __cdecl AccCompare(const void * i1, const void * i2){
