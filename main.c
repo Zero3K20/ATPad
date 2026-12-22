@@ -1926,6 +1926,7 @@ static void DestroyTab(HWND hwnd, BOOL replaceLast){
 		SendMessageW(g_hClient, WM_SETREDRAW, TRUE, 0);
 		SendMessageW(m_hTabMain, WM_SETREDRAW, TRUE, 0);
 		SendMessageW(m_hStatusMain, WM_SETREDRAW, TRUE, 0);
+		SetFocus(GetActiveEdit());
 		RedrawWindow(g_hClient, NULL, NULL, RDW_INVALIDATE | RDW_ERASE | RDW_FRAME | RDW_ALLCHILDREN);
 		RedrawWindow(m_hTabMain, NULL, NULL, RDW_INVALIDATE | RDW_ERASE | RDW_FRAME | RDW_ALLCHILDREN);
 		RedrawWindow(m_hStatusMain, NULL, NULL, RDW_INVALIDATE | RDW_ERASE | RDW_FRAME | RDW_ALLCHILDREN);
