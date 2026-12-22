@@ -1375,6 +1375,8 @@ static void Main_OnCommand(HWND hwnd, int id, HWND hwndCtl, UINT codeNotify)
 		if(pE && AskOnClose(pE)){
 			pE->removeLastSession = TRUE;
 			SendMessageW(g_hClient, WM_MDIDESTROY, (WPARAM)pE->hChild, 0);
+			if(TabCtrl_GetItemCount(m_hTabMain) == 0)
+				AddTab(g_Strings.sUntitled, NULL);
 		}
 		break;
 	case IDM_CLOSE_ALL:
