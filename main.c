@@ -202,6 +202,7 @@ static void ClearRecents(void);
 static BOOL InOtherIndices(int number);
 static BOOL InOtherLastIndices(int number);
 static void LoadOthersLastSession(void);
+static int __cdecl Compare(const void * i1, const void * i2);
 static int __cdecl AccCompare(const void * i1, const void * i2);
 static wchar_t * GetATFileType(P_TPEDIT pE);
 static void ConvertCase(HWND hEdit, BOOL fToUpper);
@@ -1601,6 +1602,8 @@ static void Main_OnCommand(HWND hwnd, int id, HWND hwndCtl, UINT codeNotify)
 				SAFE_WCSCPY(pE->szLongName, szNameFull);
 				SAFE_WCSCPY(pE->szShortName, szNameShort);
 				AddToRecentFiles(pE);
+				if(pE->bookmarks)
+					StoreBookmarks(S_RECENT_BOOKMARKS, pE);
 				hFile = FindFirstFileW(szNameFull, &fd);
 				if(hFile != INVALID_HANDLE_VALUE){
 					pE->ft = fd.ftLastWriteTime;
@@ -6139,6 +6142,11 @@ static void SetShowDateTime(HWND hwnd){
 		SAFE_WCSCAT(szBuffer, szTime);
 	}
 	SetDlgItemTextW(hwnd, IDC_ST_DATE_PVW, szBuffer);
+}
+
+static int __cdecl Compare(const void * i1, const void * i2){
+	//compare function for qsort
+	return(*(int *)i1 - *(int *)i2);
 }
 
 static int __cdecl AccCompare(const void * i1, const void * i2){
